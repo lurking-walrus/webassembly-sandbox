@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The WebAssembly Binary Toolkit (wat2wasm, wasm-validate), from npm.
+  WABT_VERSION: "1.0.39"
+
+jobs:
+  # Both jobs are meant to be required status checks. Don't add a path filter
+  # or a job-level `if:`: a required check that never reports blocks every merge.
+
+  wasm:
+    name: WebAssembly (wat2wasm, validate, run)
+    runs-on: ${{ fromJSON(vars.USE_SELF_HOSTED_RUNNER != 'false' && github.event.repository.private && '["self-hosted","Linux"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Compile and validate every .wat file
+        run: |
+          mkdir -p "$RUNNER_TEMP/wasm"
+          count=0
+          while IFS= read -r -d '' source; do
+            out="$RUNNER_TEMP/wasm/$(basename "${source%.wat}").wasm"
+            npm exec --yes --package="wabt@$WABT_VERSION" -- wat2wasm "$source" -o "$out"
+            npm exec --yes --package="wabt@$WABT_VERSION" -- wasm-validate "$out"
+            echo "$source: compiled and valid"
+            count=$((count + 1))
+          done < <(git ls-files -z '*.wat')
+          if [ "$count" -eq 0 ]; then
+            echo "::error::No .wat files found."
+            exit 1
+          fi
+
+      - name: Run how_old
+        run: |
+          node --input-type=module -e '
+            import { readFile } from "node:fs/promises";
+            import assert from "node:assert/strict";
+            const bytes = await readFile(process.env.RUNNER_TEMP + "/wasm/how-old.wasm");
+            const { instance } = await WebAssembly.instantiate(bytes);
+            assert.equal(instance.exports.how_old(2026, 1990), 36);
+            assert.equal(instance.exports.how_old(2000, 2000), 0);
+            console.log("how_old(2026, 1990) = 36");
+          '
+
+  devcontainer:
+    # Dependabot bumps the base image in .devcontainer/Dockerfile. This runs
+    # Docker's build checks on it, which resolve the base image without
+    # pulling it or building anything.
+    name: Devcontainer (Dockerfile build checks)
+    runs-on: ${{ fromJSON(vars.USE_SELF_HOSTED_RUNNER != 'false' && github.event.repository.private && '["self-hosted","Linux"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: docker build --check
+        run: docker buildx build --check .devcontainer
+
+      - name: Post-create script parses
+        run: bash -n .devcontainer/postCreateCommand.sh
