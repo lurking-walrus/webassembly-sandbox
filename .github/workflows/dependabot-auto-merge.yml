@@ -1,0 +1,28 @@
+name: Dependabot auto-merge
+
+# Merges Dependabot PRs (squash) once the required checks pass. Dependabot here
+# bumps the devcontainer base image (.github/dependabot.yml).
+# See lurking-walrus/gh-automation README, "dependabot-auto-merge.yml".
+
+on:
+  pull_request:
+  # No runner waits for CI: when one of these finishes on a Dependabot branch,
+  # the reusable workflow re-runs this PR's check. List every workflow here that
+  # runs on pull requests and reports a required check.
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write # the workflow_run path re-runs the pull_request run
+
+jobs:
+  automerge:
+    # No `secrets: inherit`: the automation App's key (a Dependabot secret) is
+    # passed by name. No push workflow here deploys or publishes, so
+    # require-token stays at its default (false).
+    uses: lurking-walrus/gh-automation/.github/workflows/dependabot-auto-merge.yml@8b816404e41a5446d57b8d099cc41a5d417df4ec # main 2026-12-06
+    secrets:
+      AUTOMATION_APP_PRIVATE_KEY: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
