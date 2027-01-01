@@ -23,6 +23,6 @@ jobs:
     # No `secrets: inherit`: the automation App's key (a Dependabot secret) is
     # passed by name. No push workflow here deploys or publishes, so
     # require-token stays at its default (false).
-    uses: lurking-walrus/gh-automation/.github/workflows/dependabot-auto-merge.yml@8b816404e41a5446d57b8d099cc41a5d417df4ec # main 2026-12-06
+    uses: lurking-walrus/gh-automation/.github/workflows/dependabot-auto-merge.yml@58c3d853b7374c4697ac8d434bbd063500ba4441 # main 2026-12-06
     secrets:
       AUTOMATION_APP_PRIVATE_KEY: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
