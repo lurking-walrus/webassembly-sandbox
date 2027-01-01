@@ -19,3 +19,18 @@ updates:
         update-types:
           - "minor"
           - "patch"
+
+  # GitHub Actions pinned in workflows. Grouped so all action bumps arrive as one
+  # PR, keeping CI runs (and minutes) to a minimum.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels:
+      - "dependencies"
+      - "ci"
+    groups:
+      actions:
+        patterns:
+          - "*"
